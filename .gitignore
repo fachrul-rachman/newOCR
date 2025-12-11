@@ -1,0 +1,29 @@
+# --- Python caches ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# --- Virtual environment ---
+venv/
+.venv/
+
+# --- Environment / secrets ---
+.env
+.env.*
+*.env
+*.env.*
+
+# --- VS Code ---
+.vscode/
+*.code-workspace
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+
+# --- Tests / coverage (opsional) ---
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/

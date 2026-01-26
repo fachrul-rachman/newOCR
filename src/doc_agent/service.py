@@ -10,31 +10,13 @@ from fastapi.responses import JSONResponse
 from .errors import AgentError, InputError
 from .pipeline import process_pdf
 
-app = FastAPI(title="PDF Layout Agent", version="1.1.0")
+app = FastAPI(title="PDF Layout Agent", version="1.0.0")
 
 
-ALLOWED_CONTENT_TYPES = {
-    "application/pdf",
-    "application/octet-stream",
-    "image/jpeg",
-    "image/jpg",
-    "image/png",
-    "image/tiff",
-    "image/bmp",
-    "image/gif",
-}
-
-
-@app.post("/analyze", summary="Analyze a PDF or image and return normalized JSON")
+@app.post("/analyze", summary="Analyze a PDF and return normalized JSON")
 async def analyze_pdf(file: UploadFile = File(...)) -> JSONResponse:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Unsupported content-type. Only PDF (application/pdf) and common image types "
-                "(image/jpeg, image/png, image/tiff, image/bmp, image/gif) are supported."
-            ),
-        )
+    if file.content_type not in ("application/pdf", "application/octet-stream"):
+        raise HTTPException(status_code=400, detail="File must be a PDF (content-type application/pdf)")
 
     tmp_path: Path | None = None
 

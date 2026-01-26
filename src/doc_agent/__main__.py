@@ -2,7 +2,9 @@
 CLI entrypoint.
 
 Usage:
-    python -m doc_agent input.pdf > output.json
+    python -m doc_agent input_file > output.json
+
+Where `input_file` is a PDF or a supported image (JPEG/PNG/TIFF/BMP/GIF).
 """
 
 import argparse
@@ -15,22 +17,24 @@ from .pipeline import process_pdf_safe
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Process a PDF with Azure Document Intelligence prebuilt-layout "
-        "and emit normalized JSON for RAG."
+        description=(
+            "Process a PDF or image with Azure Document Intelligence prebuilt-layout "
+            "and emit normalized JSON for RAG."
+        )
     )
-    parser.add_argument("pdf_path", type=str, help="Path to the input PDF file.")
+    parser.add_argument("input_path", type=str, help="Path to the input PDF or image file.")
     args = parser.parse_args(argv)
 
-    pdf_path = Path(args.pdf_path)
+    input_path = Path(args.input_path)
 
     try:
-        result = process_pdf_safe(pdf_path)
+        result = process_pdf_safe(input_path)
     except Exception as exc:  # noqa: BLE001
         # Absolute last-resort safety: never output malformed JSON.
         print(f"Fatal error: {exc}", file=sys.stderr)
         fallback = {
             "document": {
-                "file_name": pdf_path.name,
+                "file_name": input_path.name,
                 "language": "id-ID",
             },
             "data": {

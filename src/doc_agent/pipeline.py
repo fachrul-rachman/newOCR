@@ -19,8 +19,40 @@ def _validate_input_path(path: Path) -> None:
         raise InputError(f"Input file not found: {path}")
     if not path.is_file():
         raise InputError(f"Input path is not a file: {path}")
-    if path.suffix.lower() != ".pdf":
-        raise InputError("Only PDF files are supported")
+
+
+def _detect_file_type(path: Path) -> str:
+    """
+    Detect whether the input is a PDF or an image using magic bytes.
+
+    Returns:
+        "pdf" or "image"
+
+    Raises:
+        InputError if the file type is unsupported.
+    """
+    try:
+        with path.open("rb") as f:
+            header = f.read(8)
+    except OSError as exc:
+        raise InputError(f"Failed to read input file: {exc}") from exc
+
+    if header.startswith(b"%PDF"):
+        return "pdf"
+
+    # Common image formats: JPEG, PNG, GIF, BMP, TIFF.
+    if header.startswith(b"\xFF\xD8\xFF"):  # JPEG
+        return "image"
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
+        return "image"
+    if header.startswith(b"GIF87a") or header.startswith(b"GIF89a"):  # GIF
+        return "image"
+    if header.startswith(b"BM"):  # BMP
+        return "image"
+    if header.startswith(b"II*\x00") or header.startswith(b"MM\x00*"):  # TIFF (little/big endian)
+        return "image"
+
+    raise InputError("Unsupported file type; only PDF and common image formats are supported")
 
 
 def _line_inside_any_table(line, table_polygons: List[List[float]]) -> bool:
@@ -211,10 +243,34 @@ def process_pdf(path: Path | str) -> dict:
     pdf_path = Path(path)
     _validate_input_path(pdf_path)
 
+    file_type = _detect_file_type(pdf_path)
+
     settings = load_settings()
     client = AzureLayoutClient(settings)
 
-    chunks = split_pdf(pdf_path, settings)
+    # Enforce size constraints for image inputs. For PDFs, compression/splitting
+    # is handled in pdf_processing._maybe_compress_pdf/_split_pdf.
+    if file_type == "image":
+        size_mb = pdf_path.stat().st_size / (1024 * 1024)
+        if size_mb > settings.max_file_mb:
+            raise InputError(
+                f"Input image is {size_mb:.2f} MB which exceeds MAX_FILE_MB={settings.max_file_mb}. "
+                "Please reduce the image file size."
+            )
+
+    if file_type == "pdf":
+        chunks = split_pdf(pdf_path, settings)
+    else:
+        # Treat image as a single-page document. Azure prebuilt-layout will still
+        # return pages/tables as usual, so the rest of the pipeline can be reused.
+        chunks = [
+            PdfChunk(
+                path=pdf_path,
+                index=0,
+                start_page=1,
+                end_page=1,
+            )
+        ]
 
     if not chunks:
         # Empty PDF: still return a valid structure.
